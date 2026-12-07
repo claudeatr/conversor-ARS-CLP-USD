@@ -500,8 +500,8 @@
 
   // rates = units of each currency per 1 USD
   let rates = null;          // { ARS, CLP, USD:1, fetchedAt, source }
-  let lastEdited = 'ARS';
-  let lastValue = 1000;
+  let lastEdited = 'USD';     // on open, show what 1 dollar is worth
+  let lastValue = 1;
   const AUTO_MS = 5 * 60 * 1000;   // automatic update every 5 minutes
   let lastAttemptAt = 0;
   let isOffline = false;

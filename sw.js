@@ -1,7 +1,7 @@
 // Caches the app itself so it opens without internet.
 // Rates are NOT cached here: the page saves the last rate in localStorage.
 // Bump VERSION whenever you change any file so phones pick up the update.
-const VERSION = 'conversor-v12';
+const VERSION = 'conversor-v13';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
