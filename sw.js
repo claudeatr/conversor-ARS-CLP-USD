@@ -1,7 +1,7 @@
 // Caches the app itself so it opens without internet.
 // Rates are NOT cached here: the page saves the last rate in localStorage.
 // Bump VERSION whenever you change any file so phones pick up the update.
-const VERSION = 'conversor-v15';
+const VERSION = 'conversor-v16';
 // The price reader (Tesseract.js from jsDelivr) is kept in its own cache so it
 // survives app updates and works offline after the first scan.
 const OCR_CACHE = 'ocr-v1';
