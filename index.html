@@ -1067,7 +1067,7 @@
       ocrPromise = new Promise((ok, fail) => {
         if (window.Tesseract) return ok();
         const sc = document.createElement('script');
-        sc.src = OCR_SRC; sc.onload = ok; sc.onerror = fail;
+        sc.src = OCR_SRC; sc.crossOrigin = 'anonymous'; sc.onload = ok; sc.onerror = fail;
         document.head.appendChild(sc);
       })
         .then(() => Tesseract.createWorker('eng', 1))
