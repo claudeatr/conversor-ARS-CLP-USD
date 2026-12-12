@@ -306,12 +306,160 @@
     animation: twirl 1.1s linear infinite;
   }
   @keyframes twirl { to { transform: rotate(360deg); } }
+
+  /* ---------- floating camera button (tap = scan, hold then drag = move) ---------- */
+  .fab {
+    position: fixed; left: 0; top: 0; z-index: 20;
+    width: 58px; height: 58px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; cursor: pointer;
+    touch-action: none;                 /* the finger drags the button, never the page */
+    -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+    will-change: transform;
+  }
+  .fab[hidden] { display: none; }
+  .fab-face {
+    position: relative;
+    display: grid; place-items: center;
+    width: 100%; height: 100%; border-radius: 50%;
+    background: #e9ecef; color: #121212;
+    box-shadow: 0 6px 16px rgba(0,0,0,.45);
+    transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+    animation: fab-in 300ms var(--ease-out) 450ms backwards;
+  }
+  .fab-face svg { width: 26px; height: 26px; }
+  @keyframes fab-in { from { opacity: 0; transform: scale(.9); } }
+  /* hold ring: fills linearly while you hold, snaps away fast if you let go early */
+  .fab-face::before {
+    content: ""; position: absolute; inset: -6px; border-radius: 50%;
+    border: 3px solid var(--green);
+    opacity: 0; transform: scale(.82);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+  }
+  .fab.holding .fab-face::before { opacity: 1; transform: scale(1); transition: opacity 400ms linear, transform 400ms linear; }
+  .fab.holding .fab-face { transform: scale(.95); }
+  .fab.dragging .fab-face { transform: scale(1.1); box-shadow: 0 14px 30px rgba(0,0,0,.6); }
+  .fab.dragging .fab-face::before { opacity: 1; transform: scale(1); }
+  .fab:focus-visible .fab-face { outline: 3px solid var(--green); outline-offset: 3px; }
+  @media (hover: hover) and (pointer: fine) {
+    .fab:hover .fab-face { box-shadow: 0 8px 20px rgba(0,0,0,.55); }
+  }
+  .fab-hint {
+    position: fixed; left: 0; top: 0; z-index: 19;
+    background: #282828; color: #fff; font-size: 13px; line-height: 1.35;
+    padding: 8px 12px; border-radius: 10px; max-width: 220px;
+    box-shadow: 0 8px 20px rgba(0,0,0,.5);
+    pointer-events: none;
+    opacity: 0; transition: opacity 200ms var(--ease-out);
+  }
+  .fab-hint.show { opacity: 1; }
+  .fab-hint b { color: var(--green); }
+
+  /* ---------- camera screen ---------- */
+  .cam {
+    position: fixed; inset: 0; z-index: 50;
+    background: #000; color: #fff;
+    opacity: 0; transition: opacity 200ms var(--ease-out);
+    overflow: hidden;
+  }
+  .cam[hidden] { display: none; }
+  .cam.open { opacity: 1; }
+  .cam video, .cam canvas.freeze {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  }
+  .cam canvas.freeze[hidden] { display: none; }
+  .cam-box {
+    position: absolute; left: 50%; top: 42%;
+    width: min(82vw, 380px); height: min(26vw, 130px);
+    transform: translate(-50%, -50%);
+    border-radius: 14px;
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,.55);   /* darkens everything outside the box */
+    outline: 2px solid rgba(255,255,255,.9);
+    overflow: hidden;
+  }
+  .cam-scan {
+    position: absolute; left: 8px; right: 8px; top: 0; height: 2px; border-radius: 2px;
+    background: var(--green); box-shadow: 0 0 10px var(--green);
+    animation: scan 1.8s var(--ease-in-out) infinite alternate;
+  }
+  .cam.reading .cam-scan, .cam.result .cam-scan { opacity: 0; }
+  /* no live camera: a picked photo is read whole, so no frame and no shutter */
+  .cam.nostream .cam-box, .cam.nostream .shutter { display: none; }
+  @keyframes scan { from { transform: translateY(6px); } to { transform: translateY(calc(min(26vw, 130px) - 8px)); } }
+  .cam-top {
+    position: absolute; left: 0; right: 0; top: 0;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .cam-close {
+    position: absolute; left: 12px; top: calc(env(safe-area-inset-top) + 8px);
+    width: 44px; height: 44px; border: 0; border-radius: 50%;
+    background: rgba(0,0,0,.45); color: #fff; display: grid; place-items: center; cursor: pointer;
+  }
+  .cam-close svg { width: 22px; height: 22px; }
+  .cam-title { font-size: 17px; font-weight: 700; padding-top: 10px; }
+  .cam-cur { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0,0,0,.5); }
+  .cam-cur button {
+    border: 0; border-radius: 999px; padding: 8px 14px; min-height: 36px;
+    background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1; font-family: inherit; cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+  .cam-cur button[aria-checked="true"] { background: var(--green); color: #000; }
+  .cam-bottom {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    padding: 0 20px calc(env(safe-area-inset-bottom) + 26px);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    transition: opacity 200ms var(--ease-out);
+  }
+  .cam.result .cam-bottom { opacity: 0; pointer-events: none; }
+  .cam-msg { font-size: 14px; color: #e6e6e6; text-align: center; min-height: 20px; text-shadow: 0 1px 4px #000; }
+  .cam-msg.warn { color: #ffcf7a; }
+  .cam-photo { border: 0; border-radius: 999px; padding: 10px 16px; background: #e9ecef; color: #121212; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .cam-photo[hidden] { display: none; }
+  .shutter {
+    width: 74px; height: 74px; border-radius: 50%;
+    border: 4px solid #fff; background: transparent; padding: 5px; cursor: pointer;
+    transition: transform 140ms var(--ease-out);
+  }
+  .shutter span {
+    display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff;
+    transition: transform 140ms var(--ease-out), background-color 150ms ease;
+  }
+  .shutter:active span { transform: scale(.88); }
+  .shutter:disabled { cursor: default; }
+  .cam.reading .shutter span { background: transparent; border: 3px solid #fff; border-right-color: transparent; animation: spin .9s linear infinite; }
+  .cam-result {
+    position: absolute; left: 12px; right: 12px; max-width: 456px; margin: 0 auto;
+    bottom: calc(env(safe-area-inset-bottom) + 14px);
+    background: #181818; border-radius: 16px; padding: 18px 18px 16px;
+    box-shadow: 0 -10px 40px rgba(0,0,0,.5);
+    transform: translateY(calc(100% + 30px)); opacity: 0;
+    transition: transform 240ms var(--ease-out), opacity 240ms var(--ease-out);
+  }
+  .cam.result .cam-result { transform: none; opacity: 1; }
+  .cam-result-label { font-size: 13px; color: var(--muted); }
+  .cam-result-value { font-size: 38px; font-weight: 900; letter-spacing: -0.03em; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+  .cam-result-value small { font-size: 16px; font-weight: 700; color: var(--muted); letter-spacing: 0; margin-left: 6px; }
+  .cam-result-actions { display: flex; gap: 10px; }
+  .cam-result-actions button {
+    flex: 1; min-height: 48px; border-radius: 999px; font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer;
+    transition: transform 140ms var(--ease-out);
+  }
+  .cam-result-actions button:active { transform: scale(.97); }
+  .btn-ghost { background: transparent; color: #fff; border: 1px solid #727272; }
+  .btn-green { background: var(--green); color: #000; border: 0; }
+  .btn-green[hidden] { display: none; }
+  /* a scanned value arrives in the converter: its row glows green once */
+  .row.scanned { animation: scanned 900ms var(--ease-out); }
+  @keyframes scanned { from { background: rgba(30,215,96,.28); } to { background: transparent; } }
   @media (prefers-reduced-motion: reduce) {
     .play.loading svg { animation: none; }
     .fill { transition: none; }
     .enter { animation-name: fade; }              /* gentler: fade only, no movement */
     .clouds, .glow, .tail, .head, .sway, .bend, .ear, .leaf { animation: none; }
     .wind, .leaves { display: none; }
+    .fab-face { animation-name: fade; }
+    .cam-scan { animation: none; top: 50%; }
+    .cam-result { transform: none; }
   }
 </style>
 </head>
@@ -491,6 +639,46 @@
 
     <p class="note enter" style="--i:8">Oficial, precio de venta (Banco Nación / dólar Chile) · DolarAPI · se actualiza cada 5 min. La variación se calcula en este teléfono.</p>
   </main>
+
+  <button class="fab" id="scanFab" type="button" aria-label="Escanear un precio con la cámara. Mantené apretado para moverlo.">
+    <span class="fab-face">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>
+      </svg>
+    </span>
+  </button>
+  <div class="fab-hint" id="fabHint" aria-hidden="true"><b>Tocá</b> para escanear un precio.<br><b>Mantené apretado</b> para moverlo.</div>
+
+  <div class="cam" id="cam" hidden role="dialog" aria-modal="true" aria-label="Escanear un precio">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <canvas class="freeze" id="camFreeze" hidden></canvas>
+    <div class="cam-box" id="camBox"><span class="cam-scan"></span></div>
+    <div class="cam-top">
+      <button class="cam-close" id="camClose" type="button" aria-label="Cerrar cámara">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="cam-title">Apuntá al precio</div>
+      <div class="cam-cur" role="radiogroup" aria-label="Moneda del precio">
+        <button type="button" role="radio" data-cur="CLP">CLP</button>
+        <button type="button" role="radio" data-cur="ARS">ARS</button>
+        <button type="button" role="radio" data-cur="USD">USD</button>
+      </div>
+    </div>
+    <div class="cam-bottom">
+      <div class="cam-msg" id="camMsg">Poné el precio dentro del recuadro</div>
+      <button class="cam-photo" id="camPhoto" type="button" hidden>Sacar una foto</button>
+      <button class="shutter" id="camShot" type="button" aria-label="Leer el precio"><span></span></button>
+    </div>
+    <div class="cam-result" id="camResult" aria-live="polite">
+      <div class="cam-result-label" id="camResultLabel">Leí este precio</div>
+      <div class="cam-result-value" id="camValue"></div>
+      <div class="cam-result-actions">
+        <button class="btn-ghost" id="camRetry" type="button">Otra vez</button>
+        <button class="btn-green" id="camUse" type="button">Usar</button>
+      </div>
+    </div>
+    <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
+  </div>
 
 <script>
 (() => {
@@ -862,6 +1050,398 @@
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
+  }
+
+
+  // =====================================================================
+  // Scan a price with the camera. Text is read on the phone (Tesseract.js,
+  // loaded only the first time the camera is used); no photo leaves the phone.
+  // =====================================================================
+  const OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+  const CUR_KEY = 'conversor-scan-currency';
+  const cam = $('cam'), video = $('camVideo'), freeze = $('camFreeze'), camMsg = $('camMsg');
+  let stream = null, scanCur = localStorage.getItem(CUR_KEY) || 'CLP', scanned = null, ocrPromise = null, camState = 'closed';
+
+  function loadOcr() {
+    if (!ocrPromise) {
+      ocrPromise = new Promise((ok, fail) => {
+        if (window.Tesseract) return ok();
+        const sc = document.createElement('script');
+        sc.src = OCR_SRC; sc.onload = ok; sc.onerror = fail;
+        document.head.appendChild(sc);
+      })
+        .then(() => Tesseract.createWorker('eng', 1))
+        .then(async w => {
+          await w.setParameters({
+            tessedit_char_whitelist: '0123456789$.,',
+            user_defined_dpi: '300'
+          });
+          return w;
+        })
+        .catch(err => { ocrPromise = null; throw err; });
+    }
+    return ocrPromise;
+  }
+
+  // "12.990" "$1.234,56" "4.99" "1,299.00" "12 990" -> number
+  function parseScanned(raw) {
+    let t = raw.replace(/[$\s]/g, '');
+    const dot = t.lastIndexOf('.'), comma = t.lastIndexOf(',');
+    if (dot >= 0 && comma >= 0) {
+      const dec = dot > comma ? '.' : ',', thou = dec === '.' ? ',' : '.';
+      t = t.split(thou).join('').replace(dec, '.');
+    } else if (dot >= 0 || comma >= 0) {
+      const sep = dot >= 0 ? '.' : ',';
+      const parts = t.split(sep);
+      t = (parts.length > 2 || parts[parts.length - 1].length === 3) ? parts.join('') : parts.join('.');
+    }
+    return Number(t);
+  }
+
+  // Pick the price: the biggest number in the picture (prices are printed large).
+  function pickPrice(data) {
+    let best = null;
+    const re = /\$?\s?\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{1,2})?|\$?\s?\d+(?:[.,]\d{1,2})?/g;
+    for (const b of data.blocks || []) for (const para of b.paragraphs) for (const line of para.lines) {
+      const h = line.bbox.y1 - line.bbox.y0;
+      // how sure the reader is, averaged over each character it read
+      const confs = line.words.flatMap(w => (w.symbols || []).map(s => s.confidence));
+      const conf = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : line.confidence;
+      if (conf < 55) continue;
+      for (const m of line.text.matchAll(re)) {
+        const value = parseScanned(m[0]);
+        if (!(value > 0 && value < 1e9)) continue;
+        const hasSign = m[0].includes('$');
+        const digits = m[0].replace(/\D/g, '').length;
+        if (digits === 1 && !hasSign) continue;          // a lone digit is usually an edge or a smudge
+        const score = h * (hasSign ? 1.3 : 1) * (0.5 + conf / 100);
+        if (!best || score > best.score) best = { value, raw: m[0].trim(), score, conf, hasSign };
+      }
+    }
+    return best;
+  }
+
+  // Crop, enlarge, grayscale and stretch contrast so small/blurry prices read better.
+  function prepare(src, sx, sy, sw, sh, invert) {
+    const scale = 220 / sh;                          // the reader does best with medium-size digits
+    const c = document.createElement('canvas');
+    c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const img = g.getImageData(0, 0, c.width, c.height), d = img.data;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) {
+      const y = (d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 | 0;
+      d[i] = y; hist[y]++;
+    }
+    const n = d.length / 4;
+    let lo = 0, hi = 255, acc = 0;
+    while (lo < 255 && (acc += hist[lo]) < n * 0.02) lo++;
+    acc = 0;
+    while (hi > 0 && (acc += hist[hi]) < n * 0.02) hi--;
+    const k = 255 / Math.max(1, hi - lo);
+    for (let i = 0; i < d.length; i += 4) {
+      let y = Math.max(0, Math.min(255, (d[i] - lo) * k));
+      if (invert) y = 255 - y;
+      d[i] = d[i + 1] = d[i + 2] = y;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+
+  async function readOnce(worker, src, r, invert) {
+    const img = prepare(src, r.x, r.y, r.w, r.h, invert);
+    // as one block of text, then as scattered text, then as a single line
+    for (const psm of [Tesseract.PSM.SINGLE_BLOCK, Tesseract.PSM.SPARSE_TEXT, Tesseract.PSM.SINGLE_LINE]) {
+      await worker.setParameters({ tessedit_pageseg_mode: psm });
+      const { data } = await worker.recognize(img, {}, { blocks: true });
+      const best = pickPrice(data);
+      if (best) return best;
+    }
+    return null;
+  }
+
+  async function readPrice(src, rect) {
+    const worker = await loadOcr();
+    // the whole box, and a tighter crop without the tag's edges (edges confuse short prices)
+    const inner = { x: rect.x + rect.w * 0.12, y: rect.y + rect.h * 0.16, w: rect.w * 0.76, h: rect.h * 0.68 };
+    for (const invert of [false, true]) {          // inverted: light text on dark or red tags
+      const a = await readOnce(worker, src, rect, invert);
+      const b = await readOnce(worker, src, inner, invert);
+      if (a && b && a.value !== b.value) {
+        // a "$" misread as a 5 loses the sign: trust the reading that kept it, else the surer one
+        if (a.hasSign !== b.hasSign) return a.hasSign ? a : b;
+        return a.conf >= b.conf ? a : b;
+      }
+      if (a || b) return a || b;
+    }
+    return null;
+  }
+
+  function setCamState(state, msg, warn) {
+    camState = state;
+    cam.classList.toggle('reading', state === 'reading');
+    cam.classList.toggle('result', state === 'result');
+    cam.classList.toggle('nostream', !stream && state !== 'starting');
+    $('camShot').disabled = state !== 'aim';
+    if (msg !== undefined) { camMsg.textContent = msg; camMsg.classList.toggle('warn', !!warn); }
+  }
+
+  function renderCurrency() {
+    cam.querySelectorAll('.cam-cur button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.cur === scanCur)));
+    if (scanned) $('camValue').innerHTML = `$ ${format(scanned.value, scanCur)}<small>${scanCur}</small>`;
+  }
+  cam.querySelectorAll('.cam-cur button').forEach(b => b.addEventListener('click', () => {
+    scanCur = b.dataset.cur;
+    localStorage.setItem(CUR_KEY, scanCur);
+    renderCurrency();
+  }));
+
+  async function openCamera() {
+    if (camState !== 'closed') return;
+    hideHint();
+    scanned = null;
+    $('scanFab').hidden = true;
+    cam.hidden = false;
+    requestAnimationFrame(() => cam.classList.add('open'));
+    freeze.hidden = true;
+    $('camPhoto').hidden = true;
+    renderCurrency();
+    setCamState('starting', 'Abriendo la cámara…');
+    loadOcr().catch(() => {});                      // start downloading the reader while you aim
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+      if (camState === 'closed') { stopStream(); return; }
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      setCamState('aim', 'Poné el precio dentro del recuadro');
+    } catch (err) {
+      // No live camera (permission denied or not supported): offer the normal photo picker instead.
+      setCamState('nocam', 'No pude abrir la cámara en vivo. Podés sacar una foto del precio.', true);
+      $('camPhoto').hidden = false;
+    }
+  }
+
+  function stopStream() {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    video.srcObject = null;
+  }
+
+  function closeCamera() {
+    if (camState === 'closed') return;
+    camState = 'closed';
+    stopStream();
+    cam.classList.remove('open', 'reading', 'result');
+    const done = () => { cam.hidden = true; };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 200);
+    $('scanFab').hidden = false;
+  }
+
+  // Where the on-screen box falls inside the video frame (the video is shown with object-fit: cover).
+  function boxInSource(srcW, srcH) {
+    const v = cam.getBoundingClientRect(), b = $('camBox').getBoundingClientRect();
+    const sc = Math.max(v.width / srcW, v.height / srcH);
+    const ox = (v.width - srcW * sc) / 2, oy = (v.height - srcH * sc) / 2;
+    let x = (b.left - v.left - ox) / sc, y = (b.top - v.top - oy) / sc, w = b.width / sc, h = b.height / sc;
+    // a little margin around the box so a price touching the edge is not cut
+    x -= w * 0.04; y -= h * 0.12; w *= 1.08; h *= 1.24;
+    x = Math.max(0, x); y = Math.max(0, y);
+    return { x, y, w: Math.min(w, srcW - x), h: Math.min(h, srcH - y) };
+  }
+
+  async function scanFrom(source, srcW, srcH, wholeImage) {
+    freeze.width = srcW; freeze.height = srcH;
+    freeze.getContext('2d').drawImage(source, 0, 0, srcW, srcH);
+    freeze.hidden = false;                          // freeze the picture while reading
+    const firstTime = !window.Tesseract;
+    setCamState('reading', firstTime ? 'Preparando el lector (solo la primera vez)…' : 'Leyendo el precio…');
+    try {
+      const rect = wholeImage ? { x: 0, y: 0, w: srcW, h: srcH } : boxInSource(srcW, srcH);
+      const best = await readPrice(freeze, rect);
+      if (camState === 'closed') return;
+      if (best) {
+        scanned = best;
+        $('camResultLabel').textContent = 'Leí este precio';
+        $('camUse').hidden = false;
+        renderCurrency();
+        setCamState('result');
+        $('camUse').focus({ preventScroll: true });
+      } else {
+        scanned = null;
+        $('camResultLabel').textContent = 'No encontré un precio';
+        $('camValue').innerHTML = '<small style="margin:0">Acercate un poco, con buena luz, y que el precio quede dentro del recuadro.</small>';
+        $('camUse').hidden = true;
+        setCamState('result');
+        $('camRetry').focus({ preventScroll: true });
+      }
+    } catch (err) {
+      if (camState === 'closed') return;
+      freeze.hidden = true;
+      setCamState(stream ? 'aim' : 'nocam', navigator.onLine
+        ? 'No pude cargar el lector de precios. Probá de nuevo.'
+        : 'Sin conexión: la primera vez el lector necesita internet para descargarse.', true);
+    }
+  }
+
+  $('camShot').addEventListener('click', () => {
+    if (camState !== 'aim' || !video.videoWidth) return;
+    scanFrom(video, video.videoWidth, video.videoHeight, false);
+  });
+  $('camPhoto').addEventListener('click', () => $('camFile').click());
+  $('camFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      URL.revokeObjectURL(img.src);
+      scanFrom(img, Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k), true);
+    };
+    img.src = URL.createObjectURL(file);
+  });
+  $('camRetry').addEventListener('click', () => {
+    scanned = null;
+    freeze.hidden = true;
+    if (stream) setCamState('aim', 'Poné el precio dentro del recuadro');
+    else { setCamState('nocam', 'Sacá otra foto del precio.', false); $('camPhoto').hidden = false; }
+  });
+  $('camUse').addEventListener('click', () => {
+    if (!scanned) return;
+    const cur = scanCur, v = scanned.value;
+    closeCamera();
+    inputs[cur].value = format(v, cur);
+    lastEdited = cur; lastValue = v;
+    convertFrom(cur, v);
+    const row = inputs[cur].closest('.row');
+    row.classList.remove('scanned'); void row.offsetWidth; row.classList.add('scanned');
+  });
+  $('camClose').addEventListener('click', closeCamera);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCamera(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') closeCamera(); });
+
+  // =====================================================================
+  // Floating camera button: tap opens the camera; hold ~0.4 s, then drag it anywhere.
+  // While the finger is down the button follows it 1:1; on release a spring settles it.
+  // =====================================================================
+  const FAB_KEY = 'conversor-fab';
+  const fab = $('scanFab'), HOLD_MS = 400, SIZE = 58;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const pos = { x: 0, y: 0 };
+  let press = null, holdTimer = 0, springRaf = 0;
+
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+  document.body.appendChild(probe);
+  function bounds() {
+    const cs = getComputedStyle(probe);
+    const top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
+    return { minX: 12, maxX: innerWidth - SIZE - 12, minY: 12 + top, maxY: innerHeight - SIZE - 16 - bottom };
+  }
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // past the edges the button moves only a fraction of the finger (rubber band)
+  const elastic = (v, a, b) => v < a ? a - (a - v) * 0.2 : v > b ? b + (v - b) * 0.2 : v;
+  function place(x, y) {
+    pos.x = x; pos.y = y;
+    fab.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+  function restore() {
+    const B = bounds();
+    let f = { fx: 0, fy: 1 };                        // default: bottom-left corner
+    try { f = { ...f, ...JSON.parse(localStorage.getItem(FAB_KEY)) }; } catch {}
+    place(B.minX + clamp(f.fx, 0, 1) * (B.maxX - B.minX), B.minY + clamp(f.fy, 0, 1) * (B.maxY - B.minY));
+  }
+  function save() {
+    const B = bounds();
+    localStorage.setItem(FAB_KEY, JSON.stringify({
+      fx: (pos.x - B.minX) / Math.max(1, B.maxX - B.minX),
+      fy: (pos.y - B.minY) / Math.max(1, B.maxY - B.minY)
+    }));
+  }
+  // release: spring from where the finger let go to the nearest spot inside the screen
+  function settle(vx, vy) {
+    cancelAnimationFrame(springRaf);
+    const B = bounds();
+    const tx = clamp(pos.x, B.minX, B.maxX), ty = clamp(pos.y, B.minY, B.maxY);
+    if (tx === pos.x && ty === pos.y) { save(); return; }  // already inside: stays where dropped
+    const k = 420, c = 2 * Math.sqrt(k) * (reduce.matches ? 1 : 0.78);
+    let x = pos.x, y = pos.y, last = performance.now();
+    (function step(now) {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      vx += (-k * (x - tx) - c * vx) * dt; vy += (-k * (y - ty) - c * vy) * dt;
+      x += vx * dt; y += vy * dt;
+      if (Math.abs(x - tx) < 0.4 && Math.abs(y - ty) < 0.4 && Math.abs(vx) + Math.abs(vy) < 20) { place(tx, ty); save(); return; }
+      place(x, y);
+      springRaf = requestAnimationFrame(step);
+    })(last);
+  }
+
+  fab.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    cancelAnimationFrame(springRaf);
+    fab.setPointerCapture(e.pointerId);
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, px: pos.x, py: pos.y, mode: 'press', vx: 0, vy: 0, t: e.timeStamp, lx: e.clientX, ly: e.clientY };
+    fab.classList.add('holding');
+    holdTimer = setTimeout(() => {
+      if (!press || press.mode !== 'press') return;
+      press.mode = 'drag';
+      fab.classList.remove('holding');
+      fab.classList.add('dragging');
+      hideHint();
+      if (navigator.vibrate) navigator.vibrate(12);
+    }, HOLD_MS);
+  });
+  fab.addEventListener('pointermove', e => {
+    if (!press || e.pointerId !== press.id) return;
+    const dx = e.clientX - press.x, dy = e.clientY - press.y;
+    if (press.mode === 'press') {
+      if (Math.hypot(dx, dy) > 10) { press.mode = 'cancel'; clearTimeout(holdTimer); fab.classList.remove('holding'); }
+      return;
+    }
+    if (press.mode !== 'drag') return;
+    const B = bounds();
+    place(elastic(press.px + dx, B.minX, B.maxX), elastic(press.py + dy, B.minY, B.maxY));   // 1:1 with the finger
+    const dt = Math.max(1, e.timeStamp - press.t) / 1000;
+    press.vx = (e.clientX - press.lx) / dt; press.vy = (e.clientY - press.ly) / dt;
+    press.t = e.timeStamp; press.lx = e.clientX; press.ly = e.clientY;
+  });
+  function endPress(e, canceled) {
+    if (!press || e.pointerId !== press.id) return;
+    clearTimeout(holdTimer);
+    const p = press; press = null;
+    fab.classList.remove('holding', 'dragging');
+    if (p.mode === 'drag') settle(p.vx, p.vy);
+    else if (p.mode === 'press' && !canceled) openCamera();   // quick tap
+  }
+  fab.addEventListener('pointerup', e => endPress(e, false));
+  fab.addEventListener('pointercancel', e => endPress(e, true));
+  fab.addEventListener('click', e => { if (e.detail === 0) openCamera(); });   // keyboard (Enter/Space)
+  fab.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('resize', restore);
+  restore();
+
+  // one-time tip so the family knows the button can be moved
+  const HINT_KEY = 'conversor-fab-hint';
+  const hint = $('fabHint');
+  let hintTimer = 0;
+  function hideHint() { clearTimeout(hintTimer); hint.classList.remove('show'); }
+  if (!localStorage.getItem(HINT_KEY)) {
+    localStorage.setItem(HINT_KEY, '1');
+    setTimeout(() => {
+      if (camState !== 'closed' || press) return;
+      const hb = hint.getBoundingClientRect();
+      const left = clamp(pos.x, 12, innerWidth - hb.width - 12);
+      const top = pos.y - hb.height - 12 > 12 ? pos.y - hb.height - 12 : pos.y + SIZE + 12;
+      hint.style.transform = `translate(${left}px, ${top}px)`;
+      hint.classList.add('show');
+      hintTimer = setTimeout(hideHint, 5000);
+    }, 1400);
   }
 
   refresh();
